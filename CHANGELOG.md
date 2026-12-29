@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.7] - 2026-12-29
+
+### Added
+- [docs] Track the frozen XFMR-SPEC 1.1.
+
+### Changed
+- [docs] Extend the README with verification status, repository layout and run commands.
+
 ## [0.1.6] - 2026-12-28
 
 ### Added

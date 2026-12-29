@@ -1,13 +1,27 @@
 # flash-attention-engine
 
-INT8 engine for the operations of one transformer block: matrix multiply, tiled attention with
-online softmax, residual add, layer normalization and GELU. The specification is
-[docs/SPEC.md](docs/SPEC.md).
+INT8 engine for the operations of one transformer block: matrix multiply (GEMM), tiled attention with
+online softmax, residual add, layer normalization and GELU. SystemVerilog RTL and simulation only.
+The specification is [docs/SPEC.md](docs/SPEC.md) (XFMR-SPEC 1.1).
+
+## Status
+
+The RTL passes the verification regression for `PAR` = 8 and 16: all runs pass, functional coverage
+is closed and no assertion fails. Details: [dv/results/summary.md](dv/results/summary.md).
+
+## Layout
+
+| Path | Content |
+|---|---|
+| `rtl/` | Synthesizable RTL, file list `rtl.f`, lint and compile targets |
+| `dv/` | Golden model, vector generator, testbench, assertions, regression runner |
+| `docs/` | Specification and [verification plan](docs/VERIFICATION_PLAN.md) |
 
 ## RTL
 
-Top module `xfmr_block_top` (`rtl/xfmr_block_top.sv`), parameter `PAR` = 8 or 16. Sources are
-listed in compile order in `rtl/rtl.f`.
+Top module `xfmr_block_top`, parameter `PAR` = 8 or 16 (keys per attention tile and weight columns
+per GEMM cycle). The host writes the tensor, weight and parameter memories, pulses `start`, waits for
+`done` and reads the results.
 
 | Module | Content |
 |---|---|
@@ -20,9 +34,18 @@ listed in compile order in `rtl/rtl.f`.
 | `xfmr_vec_unit` | 64-lane accumulate, scale, round and saturate datapath |
 | `xfmr_isqrt`, `xfmr_divider` | Sequential square root and reciprocal |
 
-Run from the repository root (Verilator and Questa on the path):
+## Running
+
+Tools: Verilator 5.054 or later, Questa Altera Starter FSE 2025.2, GNU Make, Python 3 with pytest
+(MSYS2 UCRT64 on Windows). NumPy and PyTorch are optional and enable extra floating-point sanity tests.
+
+Run from the repository root with the tools on the path:
 
 ```
 make -C rtl lint      # verilator --lint-only -Wall, PAR = 8 and 16
 make -C rtl questa    # compile rtl/rtl.f with vlog -sv
+make -C dv ci         # model tests, lint, checker self-test, full regression, report
+make -C dv run TEST=T03 SEED=1 CFG=par8   # one test
 ```
+
+Simulation output goes to `sim_out/`.
