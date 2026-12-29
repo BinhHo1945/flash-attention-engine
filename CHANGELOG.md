@@ -6,6 +6,22 @@
 - [rtl] Add `xfmr_block_top` with GEMM, ATTN, ADD, LN and GELU for `PAR` = 8 and 16, the file list and lint and compile targets.
 - [docs] Describe the RTL modules and checks in the README.
 
+## [0.1.5] - 2026-12-29
+
+### Added
+- Add cycle vectors, the single-DUT SystemVerilog testbench, port assertions, coverage counters and checker fault cases.
+- Add reproducible Questa regression, traceability checks and generated verification results.
+
+### Changed
+- Align the verification plan with XFMR-SPEC 1.1 and check completed rows by destination address.
+- Apply idle host writes on rejected starts and verify all three write ports across idle and completion contexts.
+- Qualify the full regression and functional coverage for PAR 8 and PAR 16.
+
+### Fixed
+- Resolve production file list paths from isolated simulation directories.
+- Normalize Questa assertion labels and retry license checkout failures that occur before simulation.
+- Size the global watchdog for the full instrumented regression.
+
 ## [0.1.4] - 2026-12-29
 
 ### Added

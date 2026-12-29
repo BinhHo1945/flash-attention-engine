@@ -3,14 +3,15 @@
 | Field | Value |
 |---|---|
 | DUT | `xfmr_block_top` |
-| Specification | [XFMR-SPEC 1.0](SPEC.md), frozen 2026-12-28 |
-| Revision | 1.0 |
+| Specification | [XFMR-SPEC 1.1](SPEC.md), frozen 2026-12-28 |
+| Revision | 1.1 |
 | Status | Implementation baseline. Sign-off requires closure under §10. |
 | Keywords | Shall, shall not, should and may use [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) meanings. |
 
 | Revision | Date | Scope |
 |---|---|---|
 | 1.0 | 2026-12-29 | Requirement, stimulus, checker and coverage baseline. |
+| 1.1 | 2026-12-29 | Apply host writes on invalid starts and verify rows by address after completion. |
 
 ## 1. Introduction
 
@@ -18,7 +19,7 @@
 |---|---|
 | Goal | Verification shall establish bit-exact results and cycle-exact port behavior for both PAR values. |
 | Scope | Verification shall exercise all five operations, memory transactions, invalid configuration, reset and the complete Appendix B sequence. |
-| Authority | XFMR-SPEC 1.0 shall define expected behavior. §11 lists open interpretations and inconsistencies. |
+| Authority | The frozen XFMR-SPEC 1.1 shall define expected behavior. |
 | Exclusions | §12 features and synthesis, STA, formal, gate-level, power-aware and FPGA verification are outside this environment. |
 | References | The supplied SystemVerilog testbench template shall govern layout and message conventions. Testpoint organization follows the public [OpenTitan GPIO plan](https://opentitan.org/book/hw/ip/gpio/data/gpio_testplan.html) and [OpenTitan DV methodology](https://github.com/lowRISC/opentitan/blob/master/doc/contributing/dv/methodology/README.md). |
 
@@ -42,8 +43,9 @@
 
 | Item | Finding or qualification |
 |---|---|
-| RTL file list | `rtl/rtl.f` is absent. DUT compilation, simulation, RTL lint and coverage qualification are blocked. |
-| Questa | Questa Altera Starter FPGA Edition 2025.2 compiles the standalone DV sources with `-lint` and zero warnings. The DV checker compiles with `+cover=sbft` and loads with `vsim -coverage`. RTL coverage collection awaits the production file list. |
+| RTL file list | `rtl/rtl.f` supplies the compile order and uses repository-relative paths. The runner resolves those paths in a generated list under `sim_out`. |
+| Questa | Questa Altera Starter FPGA Edition 2025.2 compiles RTL with `+cover=sbft`, elaborates both PAR values and passes DV lint. The local license permits one active simulator session. |
+| Verilator | Verilator 5.054 passes `-Wall` lint for both PAR values through the production file list. |
 | Python | MSYS2 UCRT64 Python imports pytest, NumPy and PyTorch 2.15.0. |
 | Testbench template | The workspace-local copy is absent. The supplied template at `D:/Projects/HW/(System)Verilog-docs/tb_template_systemverilog.md` applies. |
 | License limits | No UVM, constrained-random constructs, covergroups, program blocks or DPI/DPI-C. |
@@ -60,7 +62,7 @@ A dash denotes a datapath comparison, a build check or a documented observabilit
 | IF-002 | Weight column ordering, signed lanes, slot and column endpoints | T02 | — | weight_layout |
 | IF-003 | Write gamma and bias together, isolate adjacent entries | T02,T06,T10 | — | param_pair |
 | IF-004 | ATTN writes status, other operations preserve it | T03,T13,T14 | A12 | status_writer |
-| FUNC-001 | Row-specific outputs across consecutive rows. Direct processing order is inaccessible. | T02,T03,T05,T06,T07,T15 | — | row_identity |
+| FUNC-001 | Read and compare each row by destination address after completion. | T02,T03,T05,T06,T07,T15 | — | row_identity |
 | FUNC-002 | Preserve destination tail and all other slots | T13,T14 | — | tensor_preserve |
 | FUNC-003 | GEMM alias each active chunk, ADD alias A/B/both, LN and GELU in place | T02,T05,T06,T07 | — | alias_non_attn |
 | FUNC-004 | Overwrite Q in causal and noncausal ATTN | T03 | — | alias_q |
@@ -100,13 +102,14 @@ A dash denotes a datapath comparison, a build check or a documented observabilit
 | TIM-009 | Ignore every busy-start including last busy edge | T09,T14 | A05,A06,A08 | ignored_start |
 | TIM-010 | Ignore tensor, weight and param writes during busy | T10,T14 | A05,A11 | ignored_write |
 | TIM-011 | All write ports idle, launch-coincident and done-coincident | T10 | A03,A11,A13 | accepted_write |
+| TIM-011 / ERR-004 | Accept tensor, weight and parameter writes alongside a rejected start from idle, valid completion and error completion. Check the old and new tensor values and probe the updated coefficients. | T10 | A07,A11,A13 | invalid_start_write |
 | TIM-012 | Independent next-cycle read responses, both enabled, done reads | T01,T09,T10 | A11,A12 | read_response |
 | TIM-013 | Busy read and absent request suppress comparison. Read data itself is undefined. | T09,T12 | A11,A12 | read_mask |
 | TIM-014 | Same address old tensor word, then new word; different-address control | T01,T10 | A11,A13 | read_write_collision |
 | ERR-001 | Illegal opcode 5/6/7 and S 0/65/127, isolate each reason | T11 | A07,A08 | invalid_common |
 | ERR-002 | kb 0/5/6/7, src or weight sum >16, include carry and exactly 16 | T02,T11 | A07,A08 | invalid_gemm |
 | ERR-003 | Destination aliases K, V or both. Legal alias with Q. | T03,T11 | A07,A08 | invalid_attn |
-| ERR-004 | One-cycle error, no compute, readback and indirect preservation probes | T11 | A07,A08,A11,A12 | invalid_preserve |
+| ERR-004 | One-cycle error and no operation side effects. Preserve untouched memory and status with or without concurrent host writes. | T10,T11,T13 | A07,A08,A11,A12 | invalid_preserve |
 | RST-001 | Asynchronous flags clear, start held through reset | T12 | A01,A09 | reset_flags |
 | RST-002 | Abort early, late, pseudo-phase and random active cycles | T12 | A09,A10 | abort |
 | RST-003 | Invalidate expectations and reload before a recovery probe | T12 | — | reload |
@@ -160,7 +163,7 @@ A dash denotes a datapath comparison, a build check or a documented observabilit
 | T07 | GELU | Sweep signed input domain and constants | Appendix A.5. Sweep −128..127 under nominal parameters and b=0,1,127,128,1023 with k=0,1,max as applicable. Select unsaturated witnesses on each sign and negative p. | Each input bin, exact lanes, in-place use and timing. | FUNC-001–003, FUNC-050–053, NUM-002, TIM-005, OBS-004 | 1 |
 | T08 | Unwritten rows | Detect accidental propagation of uninitialized bytes | Fresh simulation. Initialize only rows read by each operation. Use a partial ATTN tile followed by causal and noncausal cases. Do not prefill unused rows. | All defined lanes/status known and exact. | NUM-005, FUNC-021–022 | 1 |
 | T09 | Protocol timeline | Verify edge alignment, reference snapshot and back-to-back | Reproduce §7.4. Issue valid and invalid starts on completion cycles. Hold start through busy and idle. Poison configuration and assert read enables while busy. | Check every control sample and both read masks. | TIM-006–009, TIM-012–013, FUNC-005, OBS-006 | 1 |
-| T10 | Write arbitration | Distinguish ignored writes from accepted writes at boundaries | Drive all three write ports during idle, accepted start, last busy and done. Use same/different tensor read addresses. Check weight and parameter writes indirectly through GEMM and LN. | Correct data version used and preserved. | IF-003, TIM-010–014 | 1 |
+| T10 | Write arbitration | Distinguish ignored writes from accepted writes at boundaries | Drive all three write ports during idle, accepted valid and invalid starts, last busy and done. Include invalid launches from idle, valid completion and error completion. Use same/different tensor read addresses. Probe weight and parameter writes independently through GEMM and LN. | Check data versions, preservation of untouched entries and exact error timing. | IF-003, TIM-010–014, ERR-004 | 1 |
 | T11 | Reject and recover | Check all invalid predicates and error trains | Isolate each §8 predicate, combine multiple reasons, test nearest legal cases. Chain errors and valid operations on done. Read/sense preserved memories. | One response per accepted request, busy low during invalid response, no memory side effects. | ERR-001–004, TIM-007, §7.5–7.6 | 1 |
 | T12 | Reset and reload | Cover port-visible behavior during idle and active reset | Assert initial and inter-operation reset. Abort each operation at first/last busy, row boundaries and §7.3 offsets, including LN square root/divider and ATTN divider offsets. Randomize abort offset. Reset at pending read request/response. | Asynchronous flags, memory preservation when idle, discarded read expectations, reload and first-edge launch. Observe beyond aborted deadline. | RST-001–007, CON-004, §8 reset rows | 10 minimum |
 | T13 | State integrity | Detect any off-target writes | Fill all tensor locations and seed all status entries. Run shorter operations with sentinels and an invalid sequence. | Read all 1024 tensor words and all 64 status entries for each case. | IF-004, FUNC-002, FUNC-026, ERR-004 | 1 |
@@ -197,7 +200,7 @@ A01, A09 and A14 shall explicitly sample reset. Operation checks shall use async
 | Operation and values | PAR × operation × source-A row class × reachable output class. A zero row has all lanes zero. A boundary row contains −128 or 127. An ordinary row has another nonzero pattern. Classify the final RNE and saturation separately. Track sign and remainder for each rounding site. | Python trace with coverage credit tied to scored vector. |
 | Rounding sites | GEMM requant, ATTN score, exp2, ATTN l rescale, signed acc rescale, ATTN final, ADD, LN z, LN affine and GELU final. Use directed witnesses or search legal operands for reachable ties. | Site, quotient parity, sign, remainder and output observation. |
 | Exhaustive | 256 GELU values per PAR. Every u=0..575 and 65535 per PAR. Cross LUT fraction with ip=0..16 and count cutoff ip=17. | Status and tensor scoreboard. |
-| Timing | PAR × operation × latency class, §7 table row, done overlap class, idle/busy/read/write arbitration and reset-relative offset. | Sampled port counters. |
+| Timing | PAR × operation × latency class, §7 table row, done overlap class, idle/busy/read/write arbitration and reset-relative offset. Cross invalid-start writes by port and preceding sample context (idle, valid completion, error completion). | Sampled port counters and scored write probes. |
 | Transition | PAR × previous valid operation × next valid operation for all 25 ordered pairs. | Accepted starts. |
 | Config and state | Field endpoints, invalid reason, S/kb and tile boundaries, aliases, isolated unused fields, known versus unwritten memory. | Port counters and observed outcomes. |
 | Assertions | Per label and PAR, count antecedent attempts, passes, failures and mutation detection. | Checker counters. |
@@ -270,8 +273,7 @@ For ADD with S=4, A03 shall check E1 from E0. The counter shall load T_end=12 at
 | Reference | Open point or limit | Required treatment |
 |---|---|---|
 | Appendix B and §7.2 | The published 22016-cycle total applies to PAR=8. The same sequence takes 17920 busy cycles at PAR=16. | Check both totals and all 18 stage latencies. |
-| TIM-011 and ERR-004 | A write on the edge accepting an invalid start is covered by the idle-write rule, but ERR-004 says an invalid configuration shall not change any memory. | Run invalid preservation with writes disabled. Defer the simultaneous invalid-start/write response until priority is specified. |
-| FUNC-001 and §7.3 | Busy blocks normal reads, so intermediate row writes and internal phase boundaries cannot be observed directly. | Check final address-specific results and all port-visible deadlines. Use §7.3 offsets as reset stimuli only. |
+| §7.3 | Row order and phase offsets describe an example schedule. | Use the offsets to select reset stimulus. Check final results by row address and enforce the port timing from §7.2. |
 | FUNC-041–043 and OBS-005 | Quantized output can conceal an internal square-root, divider or normalization error. | Use output-sensitive witnesses and independently check intermediate arithmetic in pytest. |
 | FUNC-023 and OBS-003 | The first-tile rescale operand multiplies zero accumulators. Its value has no independent port witness. | Exercise first-tile cases and use later nonzero-accumulator tiles to expose rescale behavior. |
 | IF-002–003, TIM-010, ERR-004, RST-004 | No direct weight or parameter read port exists. | Probe through GEMM and LN. Track the entries that each probe distinguishes. |

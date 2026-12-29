@@ -257,6 +257,40 @@ def test_read_write_and_reset():
         assert model.step(HostCycle()) == Response()
 
 
+# A rejected start never suppresses idle writes or changes unrelated state.
+@pytest.mark.parametrize("par", (8, 16))
+@pytest.mark.parametrize("context", ("idle", "valid_done", "invalid_done"))
+def test_invalid_start_accepts_idle_writes(par, context):
+    model = PortModel(par)
+    model.memory = attention_memory([1], [2], [3])
+    model.memory.weight = {0: lane0(4), 1: lane0(5)}
+    model.memory.parameter = {0: (64, 5), 1: (12, -3)}
+    model.memory.status = {0: (2, 32768)}
+    invalid = Config(op=Op.ATTN, dst=1)
+    if context == "valid_done":
+        model.step(HostCycle(start=True, cfg=Config()))
+        for _ in range(3):
+            assert model.step(HostCycle()) == Response(busy=True)
+    elif context == "invalid_done":
+        assert model.step(HostCycle(start=True, cfg=invalid)) == Response()
+
+    old_tensor = dict(model.memory.tensor)
+    response = model.step(HostCycle(
+        start=True, cfg=invalid, tensor_write=(0, lane0(9)),
+        weight_write=(0, lane0(7)), parameter_write=(0, (128, -7)),
+        tensor_read=0, status_read=0,
+    ))
+    assert response == Response(done=context != "idle", err=context == "invalid_done")
+    assert model.step(HostCycle(tensor_read=0)) == Response(
+        done=True, err=True, tensor=lane0(1), status=(2, 32768)
+    )
+    assert model.step(HostCycle()) == Response(tensor=lane0(9))
+    assert model.memory.tensor == {**old_tensor, 0: lane0(9)}
+    assert model.memory.weight == {0: lane0(7), 1: lane0(5)}
+    assert model.memory.parameter == {0: (128, -7), 1: (12, -3)}
+    assert model.memory.status == {0: (2, 32768)}
+
+
 # Keep floating-point diagnostics outside the bit-exact acceptance criteria.
 def report_sanity(condition, operation):
     if not condition:

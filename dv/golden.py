@@ -1,4 +1,4 @@
-"""Bit-accurate arithmetic and sampled port state for XFMR-SPEC 1.0.
+"""Bit-accurate arithmetic and sampled port state for XFMR-SPEC 1.1.
 
 Parameters: Config contains unsigned section 3.2 fields. HostCycle contains
 optional tensor/weight/parameter writes and tensor/status read addresses.
@@ -376,8 +376,6 @@ class PortModel:
 
         busy = self.remaining > 0
         invalid = not busy and host.start and bool(invalid_reasons(host.cfg))
-        if invalid and any(request is not None for request, _ in writes):
-            raise ValueError("TIM-011 / ERR-004 priority is unspecified")
         response = Response(busy, self.done, self.err,
                             self.tensor_response, self.status_response)
         self.done = self.err = False
@@ -395,6 +393,7 @@ class PortModel:
             self.tensor_response = self.memory.tensor.get(host.tensor_read)
         if host.status_read is not None:
             self.status_response = self.memory.status.get(host.status_read)
+        # Idle host writes take effect before dispatch, including on a rejected start.
         for request, target in writes:
             if request is not None:
                 addr, data = request
