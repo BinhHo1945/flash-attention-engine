@@ -43,11 +43,11 @@
 | Item | Finding or qualification |
 |---|---|
 | RTL file list | `rtl/rtl.f` is absent. DUT compilation, simulation, RTL lint and coverage qualification are blocked. |
-| Questa | Questa Altera Starter FPGA Edition 2025.2 executable is present. Run feature and license probes when the associated feature is needed. |
-| Python | MSYS2 UCRT64 Python imports pytest and NumPy. |
+| Questa | Questa Altera Starter FPGA Edition 2025.2 compiles the standalone DV sources with `-lint` and zero warnings. The DV checker compiles with `+cover=sbft` and loads with `vsim -coverage`. RTL coverage collection awaits the production file list. |
+| Python | MSYS2 UCRT64 Python imports pytest, NumPy and PyTorch 2.15.0. |
 | Testbench template | The workspace-local copy is absent. The supplied template at `D:/Projects/HW/(System)Verilog-docs/tb_template_systemverilog.md` applies. |
 | License limits | No UVM, constrained-random constructs, covergroups, program blocks or DPI/DPI-C. |
-| Unconfirmed features | Use basic `assert property` and procedural counters. Qualify additional SVA features on first use. `cover property`, `assume property`, restrictions and bind are unnecessary for this plan. |
+| Assertions | A standalone Questa probe exercised A01–A14 with normal and corrupted pin samples for both PAR values. Integrated mutation runs require the DUT. The plan uses basic `assert property` and procedural counters. |
 | Code coverage | Try Questa `vlog +cover` and `vsim -coverage`. If the license refuses, try `verilator --coverage` through the file list. Collect only summary percentages. Record “no code coverage” if both paths are unavailable. |
 
 ## 3. Traceability matrix
@@ -131,7 +131,19 @@ A dash denotes a datapath comparison, a build check or a documented observabilit
 | §7.6 C and C+1 | Valid→valid, valid→invalid, invalid→valid, invalid→invalid, held start | T09,T11 | A03,A05,A06,A07,A08 | done_overlap |
 | §7.7 c,c+1,c+2 | Pipelined reads on each port, simultaneous reads and read on done | T01,T10 | A11,A12 | read_row |
 | §8 a−1,a,a+1 | Busy before abort, flags clear before edge a, recovered idle or accepted start | T12 | A01,A09,A10 | abort_row |
-| §7.3 each offset row | Schedule-relative reset offsets. Exact internal phase timing is informative and inaccessible. | T12 | A09,A10 | reset_offset |
+| §7.3 GEMM chunk fetch | Reset at `j*(1+64/PAR)` for the first and final chunks. | T12 | A09,A10 | reset_offset |
+| §7.3 GEMM chunk MAC | Reset in each selected MAC interval after the fetch offset. | T12 | A09,A10 | reset_offset |
+| §7.3 GEMM final two cycles | Reset at both final offsets. | T12 | A09,A10 | reset_offset |
+| §7.3 ATTN offset 0 | Reset at the first busy sample relative to Q fetch. | T12 | A09,A10 | reset_offset |
+| §7.3 ATTN offsets 1+4t..4+4t | Reset at all four offsets of a tile. | T12 | A09,A10 | reset_offset |
+| §7.3 ATTN offsets 1+4nt..37+4nt | Reset at the beginning, middle and end of the divider interval. | T12 | A09,A10 | reset_offset |
+| §7.3 ATTN offsets 38+4nt and 39+4nt | Reset at the reciprocal-multiply and result/status write offsets. | T12 | A09,A10 | reset_offset |
+| §7.3 ADD offsets 0..2 | Reset at each of the three offsets. | T12 | A09,A10 | reset_offset |
+| §7.3 LN offsets 0 and 1 | Reset at both read and statistics offsets. | T12 | A09,A10 | reset_offset |
+| §7.3 LN offsets 2..21 | Reset at the beginning, middle and end of the square-root interval. | T12 | A09,A10 | reset_offset |
+| §7.3 LN offsets 22..58 | Reset at the beginning, middle and end of the divider interval. | T12 | A09,A10 | reset_offset |
+| §7.3 LN offsets 59,60,61 | Reset at each normalization, affine and write offset. | T12 | A09,A10 | reset_offset |
+| §7.3 GELU offsets 0..3 | Reset at each of the four offsets. | T12 | A09,A10 | reset_offset |
 | Appendix A.1–A.7 | Each example and applicable published intermediate values in pytest | T02,T03,T04,T05,T06,T07 | A06 | example |
 | Appendix B steps 1–18 | No host tensor copies between stages, compare every result and status | T15 | A05,A06,A11,A12 | block_step |
 
@@ -182,7 +194,7 @@ A01, A09 and A14 shall explicitly sample reset. Operation checks shall use async
 | Family | Required bins and crosses | Evidence |
 |---|---|---|
 | Traceability | Each family in §3 shall enumerate its distinct stimulus subcases and applicable PAR values. | Machine-readable manifest and check of every spec code. |
-| Operation and values | PAR × operation × input class (zero, boundary, ordinary) × reachable output class (exact, below/above half, tie-even down/up, positive/negative saturation). Separate signed and boundary classes per RNE use. | Python trace with coverage credit tied to scored vector. |
+| Operation and values | PAR × operation × source-A row class × reachable output class. A zero row has all lanes zero. A boundary row contains −128 or 127. An ordinary row has another nonzero pattern. Classify the final RNE and saturation separately. Track sign and remainder for each rounding site. | Python trace with coverage credit tied to scored vector. |
 | Rounding sites | GEMM requant, ATTN score, exp2, ATTN l rescale, signed acc rescale, ATTN final, ADD, LN z, LN affine and GELU final. Use directed witnesses or search legal operands for reachable ties. | Site, quotient parity, sign, remainder and output observation. |
 | Exhaustive | 256 GELU values per PAR. Every u=0..575 and 65535 per PAR. Cross LUT fraction with ip=0..16 and count cutoff ip=17. | Status and tensor scoreboard. |
 | Timing | PAR × operation × latency class, §7 table row, done overlap class, idle/busy/read/write arbitration and reset-relative offset. | Sampled port counters. |
@@ -196,7 +208,9 @@ A01, A09 and A14 shall explicitly sample reset. Operation checks shall use async
 | Tie with zero shift | No bits are discarded. |
 | Negative rounding at unsigned l and exp2 sites | Their operands are nonnegative. |
 | Nonzero E at ip≥16 | At ip=16 every LUT value is at most half and rounds to zero. At ip≥17 the function returns zero directly. |
-| ATTN saturation below −128 or above 127 | A reachable witness shall be sought because tile rescaling rounds l and signed accumulators independently. Exclude only with a documented bound. |
+| Individual u=576..65534 bins | The exhaustive cutoff tile covers u=544..575. The maximum representable score difference supplies the far-end zero witness. The remaining values follow the same unconditional cutoff. |
+| Nonzero or inexact GELU output for zero source rows | The GELU polynomial is multiplied by the input lane x, which is zero for every lane in this class. |
+| ATTN final saturation | In a tile, the independent RNE steps can increase the excess above `127*l` by at most 64 and below `-128*l` by at most 64.5. Across at most eight tiles the excess is at most 516. With `l >= 32768`, the normalized excess is below half an INT8 unit. The floored reciprocal cannot increase the magnitude. |
 | Undefined read data and post-abort memory | The specification imposes no data value. Exercise the mask and reload paths. |
 | Internal pipeline events and exact intermediate values | Ports expose end results and status. Internal timing and proof of every intermediate are unavailable. |
 | Additional unreachable crosses | Record a mathematical or configuration-reachability argument per exclusion. A missed stimulus is a hole. |
@@ -255,7 +269,7 @@ For ADD with S=4, A03 shall check E1 from E0. The counter shall load T_end=12 at
 
 | Reference | Open point or limit | Required treatment |
 |---|---|---|
-| Appendix B and §7.2 | Appendix B gives 22016 cycles. The §7.2 per-operation formulas for the listed sequence at PAR=8 give 20992. | Flag the informative total as discrepant. Check each normative operation latency. Keep the Appendix B aggregate reconciliation open. |
+| Appendix B and §7.2 | The published 22016-cycle total applies to PAR=8. The same sequence takes 17920 busy cycles at PAR=16. | Check both totals and all 18 stage latencies. |
 | TIM-011 and ERR-004 | A write on the edge accepting an invalid start is covered by the idle-write rule, but ERR-004 says an invalid configuration shall not change any memory. | Run invalid preservation with writes disabled. Defer the simultaneous invalid-start/write response until priority is specified. |
 | FUNC-001 and §7.3 | Busy blocks normal reads, so intermediate row writes and internal phase boundaries cannot be observed directly. | Check final address-specific results and all port-visible deadlines. Use §7.3 offsets as reset stimuli only. |
 | FUNC-041–043 and OBS-005 | Quantized output can conceal an internal square-root, divider or normalization error. | Use output-sensitive witnesses and independently check intermediate arithmetic in pytest. |

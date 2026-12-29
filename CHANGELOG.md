@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.3] - 2026-12-29
+
+### Changed
+- Record Questa and Python qualification and enumerate phase-relative reset cases.
+
+### Fixed
+- Correct the verification plan's Appendix B latency calculation for both parallel configurations.
+
 ## [0.1.2] - 2026-12-29
 
 ### Added
