@@ -98,7 +98,7 @@ def pack_row(row: Row) -> int:
 
 # Unpack bytes with signed interpretation, including 0x80.
 def unpack_row(word: int) -> Row:
-    return tuple(((word >> (8 * lane)) + 128 & 255) - 128 for lane in range(D))
+    return tuple((((word >> (8 * lane)) + 128) & 255) - 128 for lane in range(D))
 
 
 # Keep unsigned port widths distinct from the operation validity predicates.
@@ -299,6 +299,8 @@ def run_operation(
     result = OperationResult()
     for row in range(cfg.s):
         a = mem.tensor[address(cfg.src_a, row)]
+        if trace is not None:
+            trace("row", row, a)
         if cfg.op == Op.GEMM:
             data = gemm_row(cfg, mem, row, trace)
         elif cfg.op == Op.ATTN:

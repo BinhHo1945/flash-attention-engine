@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.4] - 2026-12-29
+
+### Added
+- Cross-check all five operation formulas with floating-point diagnostics and export row-level arithmetic trace context.
+
 ## [0.1.3] - 2026-12-29
 
 ### Changed
