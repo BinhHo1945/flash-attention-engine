@@ -23,7 +23,7 @@
 |---|---|---|---|---|---|
 | T12 | par8 | 1 | 1 | PASS | sim_out\dv\qualification\T12_1_par8_mutation01\run.log |
 | T09 | par8 | 1 | 2 | PASS | sim_out\dv\qualification\T09_1_par8_mutation02\run.log |
-| T09 | par8 | 1 | 3 | PASS | sim_out\dv\qualification\T09_1_par8_mutation03\run.log (initial license checkout: sim_out\dv\qualification\T09_1_par8_mutation03\initial_ci_run.log) |
+| T09 | par8 | 1 | 3 | PASS | sim_out\dv\qualification\T09_1_par8_mutation03\run.log |
 | T09 | par8 | 1 | 4 | PASS | sim_out\dv\qualification\T09_1_par8_mutation04\run.log |
 | T09 | par8 | 1 | 5 | PASS | sim_out\dv\qualification\T09_1_par8_mutation05\run.log |
 | T09 | par8 | 1 | 6 | PASS | sim_out\dv\qualification\T09_1_par8_mutation06\run.log |
@@ -118,11 +118,11 @@
 | T14 | par16 | 4 | — | PASS | sim_out\dv\runs\T14_4_par16\run.log |
 | T14 | par16 | 5 | — | PASS | sim_out\dv\runs\T14_5_par16\run.log |
 | T14 | par16 | 6 | — | PASS | sim_out\dv\runs\T14_6_par16\run.log |
-| T14 | par16 | 7 | — | PASS | sim_out\dv\runs\T14_7_par16\run.log (initial watchdog: sim_out\dv\runs\T14_7_par16\initial_ci_run.log) |
-| T14 | par16 | 8 | — | PASS | sim_out\dv\runs\T14_8_par16\run.log (initial watchdog: Initial global process watchdog) |
-| T14 | par16 | 9 | — | PASS | sim_out\dv\runs\T14_9_par16\run.log (initial watchdog: Initial global process watchdog) |
-| T14 | par16 | 10 | — | PASS | sim_out\dv\runs\T14_10_par16\run.log (initial watchdog: Initial global process watchdog) |
-| T15 | par16 | 1 | — | PASS | sim_out\dv\runs\T15_1_par16\run.log (initial watchdog: Initial global process watchdog) |
+| T14 | par16 | 7 | — | PASS | sim_out\dv\runs\T14_7_par16\run.log |
+| T14 | par16 | 8 | — | PASS | sim_out\dv\runs\T14_8_par16\run.log |
+| T14 | par16 | 9 | — | PASS | sim_out\dv\runs\T14_9_par16\run.log |
+| T14 | par16 | 10 | — | PASS | sim_out\dv\runs\T14_10_par16\run.log |
+| T15 | par16 | 1 | — | PASS | sim_out\dv\runs\T15_1_par16\run.log |
 
 ## Assertions
 

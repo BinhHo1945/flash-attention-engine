@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.8] - 2026-12-29
+
+### Changed
+- [dv] Record a single uninterrupted `make -C dv ci` run: 102 of 102 runs pass.
+
+### Removed
+- [docs] Remove the local file path from the verification plan.
+
 ## [0.1.7] - 2026-12-29
 
 ### Added

@@ -47,7 +47,7 @@
 | Questa | Questa Altera Starter FPGA Edition 2025.2 compiles RTL with `+cover=sbft`, elaborates both PAR values and passes DV lint. The local license permits one active simulator session. |
 | Verilator | Verilator 5.054 passes `-Wall` lint for both PAR values through the production file list. |
 | Python | MSYS2 UCRT64 Python imports pytest, NumPy and PyTorch 2.15.0. |
-| Testbench template | The workspace-local copy is absent. The supplied template at `D:/Projects/HW/(System)Verilog-docs/tb_template_systemverilog.md` applies. |
+| Testbench template | The supplied SystemVerilog testbench template applies. It is not part of this repository. |
 | License limits | No UVM, constrained-random constructs, covergroups, program blocks or DPI/DPI-C. |
 | Assertions | A standalone Questa probe exercised A01–A14 with normal and corrupted pin samples for both PAR values. Integrated mutation runs require the DUT. The plan uses basic `assert property` and procedural counters. |
 | Code coverage | Try Questa `vlog +cover` and `vsim -coverage`. If the license refuses, try `verilator --coverage` through the file list. Collect only summary percentages. Record “no code coverage” if both paths are unavailable. |
