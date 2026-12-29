@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.6] - 2026-12-28
+
+### Added
+- [rtl] Add `xfmr_block_top` with GEMM, ATTN, ADD, LN and GELU for `PAR` = 8 and 16, the file list and lint and compile targets.
+- [docs] Describe the RTL modules and checks in the README.
+
 ## [0.1.4] - 2026-12-29
 
 ### Added
