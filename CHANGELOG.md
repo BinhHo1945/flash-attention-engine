@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.9] - 2026-12-29
+
+### Changed
+- [docs] State the regression and coverage figures in the README.
+
+### Removed
+- [dv] Remove the local log paths from the regression summary.
+
 ## [0.1.8] - 2026-12-29
 
 ### Changed

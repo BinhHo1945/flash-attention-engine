@@ -6,8 +6,8 @@ The specification is [docs/SPEC.md](docs/SPEC.md) (XFMR-SPEC 1.1).
 
 ## Status
 
-The RTL passes the verification regression for `PAR` = 8 and 16: all runs pass, functional coverage
-is closed and no assertion fails. Details: [dv/results/summary.md](dv/results/summary.md).
+The RTL passes the verification regression for `PAR` = 8 and 16: 102 of 102 runs pass, functional
+coverage is 1810 of 1810 bins for each `PAR` and no assertion fails. Details: [dv/results/summary.md](dv/results/summary.md).
 
 ## Layout
 
